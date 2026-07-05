@@ -9,6 +9,7 @@
                 "https://gemini.google.com/*"
             ],
             "js": [
+                "ui.js",
                 "content.js"
             ]
         }

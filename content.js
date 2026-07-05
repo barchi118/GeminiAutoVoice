@@ -44,9 +44,15 @@ function getJapaneseVoice() {
 // ----------------------------------------------------------------------------
 // 3. 読み上げ実行処理：速度ハックとGC対策
 // ----------------------------------------------------------------------------
+// ▼ 読み上げ実行処理：速度ハックとGC対策
 function speakText(text) {
     // 進行中の読み上げがあればキャンセルして新しく始める
     window.speechSynthesis.cancel();
+
+    // ★ 新しく追加：新しいチャットが始まったらUIを「一時停止」状態にリセットする
+    if (typeof window.resetPauseButton === 'function') {
+        window.resetPauseButton();
+    }
 
     const utterance = new SpeechSynthesisUtterance(text);
     // メモリから消されないようにグローバル配列に退避
@@ -62,7 +68,6 @@ function speakText(text) {
     }
 
     // ② 声が確定した「後」に速度を設定する
-    // ※ OSのセーフティ（2.0だと等倍に戻るバグ）を回避するため、限界値の1.9を指定
     utterance.rate = 1.9;
 
     // エラーハンドリング
@@ -79,7 +84,6 @@ function speakText(text) {
     window.speechSynthesis.speak(utterance);
     console.log(`読み上げ開始（設定速度: ${utterance.rate}）:`, text.substring(0, 20) + "...");
 }
-
 // ----------------------------------------------------------------------------
 // 4. UI監視処理：Geminiの回答完了を検知する
 // タイマーではなく「停止ボタンの消失」をトリガーにすることで誤爆を完全に防ぐ。
@@ -122,11 +126,18 @@ const observer = new MutationObserver(() => {
                     // 前後の空白をトリムしてテキストを抽出
                     const latestResponse = clone.innerText.trim();
 
-                    // 空文字でなく、かつ前回と同じ文章でなければ読み上げる
+                    // ▼ ここを新しいロジックに差し替えました！
                     if (latestResponse !== "" && window.lastReadText !== latestResponse) {
-                        speakText(latestResponse);
-                        window.lastReadText = latestResponse; // 今回のテキストを記録
+                        window.lastReadText = latestResponse;
+
+                        // ui.js で管理しているフラグを確認
+                        if (window.isAutoMode) {
+                            speakText(latestResponse);
+                        } else {
+                            console.log("[デバッグ] AutoモードがOFFのため読み上げをスキップしました");
+                        }
                     }
+                    // ▲ 差し替え完了
                 }
             }, 3000); // 3秒のバッファ
         }
